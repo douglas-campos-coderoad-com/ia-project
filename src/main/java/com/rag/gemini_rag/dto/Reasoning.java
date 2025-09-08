@@ -1,17 +1,17 @@
 package com.rag.gemini_rag.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record Reasoning(
         String summary,
-        // Feature #3: Foundational Post Library
         String postTypeSelection,
-        // Feature #4: Brand Voice & Tone Alignment
         String toneAlignment,
-        // Feature #5: Factual Grounding Engine
         String factualGrounding,
-        String contentStrategy,
-        String visualStrategy
+        String visualFormatSelection,
+        String visualCreativeJustification,
+        String copyJustification
 ) {
     @Builder
     public Reasoning {}

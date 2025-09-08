@@ -57,7 +57,7 @@ public class VisualConceptServiceImpl implements IVisualConceptService {
 
         VisualConceptResponse response = AiJsonParser.parse(jsonResponse, VisualConceptResponse.class);
         if (response == null) {
-            throw new RuntimeException("No se pudo parsear la respuesta de la IA para la generación del concepto visual.");
+            throw new RuntimeException("The AI response could not be parsed for visual concept generation.");
         }
 
         return VisualConcept.builder()

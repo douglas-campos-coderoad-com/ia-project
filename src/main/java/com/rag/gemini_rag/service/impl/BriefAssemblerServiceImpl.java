@@ -4,7 +4,9 @@ import com.rag.gemini_rag.dto.AnalyzedPromptContext;
 import com.rag.gemini_rag.dto.ContentBriefResponse;
 import com.rag.gemini_rag.dto.Reasoning;
 import com.rag.gemini_rag.dto.TextualContent;
+import com.rag.gemini_rag.dto.VideoScript;
 import com.rag.gemini_rag.dto.VisualConcept;
+import com.rag.gemini_rag.dto.VisualFormatRecommendation;
 import com.rag.gemini_rag.service.IBriefAssemblerService;
 import org.springframework.stereotype.Service;
 
@@ -12,24 +14,41 @@ import org.springframework.stereotype.Service;
 public class BriefAssemblerServiceImpl implements IBriefAssemblerService {
 
     @Override
-    public ContentBriefResponse assemble(AnalyzedPromptContext context, TextualContent textContent, VisualConcept visualConcept) {
+    public ContentBriefResponse assemble(AnalyzedPromptContext context,
+                                         TextualContent textContent,
+                                         VisualFormatRecommendation formatRecommendation,
+                                         Object visualResult) {
 
-        // Construye el objeto de razonamiento combinando las justificaciones de cada paso.
+        VisualConcept finalVisualConcept = null;
+        VideoScript finalVideoScript = null;
+        String visualCreativeJustification;
+
+        if (visualResult instanceof VisualConcept visualConcept) {
+            finalVisualConcept = visualConcept;
+            visualCreativeJustification = visualConcept.getVisualJustification();
+        } else if (visualResult instanceof VideoScript videoScript) {
+            finalVideoScript = videoScript;
+            visualCreativeJustification = videoScript.justification();
+        } else {
+            throw new IllegalArgumentException("Unknown visual result type: " + visualResult.getClass().getName());
+        }
+
         Reasoning reasoning = Reasoning.builder()
-                .summary("This brief was generated based on a strategic analysis of the initial prompt to maximize engagement and align with brand objectives.")
+                .summary("Content brief strategically generated to meet the objectives of the prompt.")
                 .postTypeSelection(context.analysisJustification())
-                .toneAlignment("The brand tone was identified as '" + context.identifiedTone() + "'. This tone has been applied throughout the copy.")
-                .factualGrounding("The content is grounded on the following key facts extracted from the prompt: " + String.join(", ", context.keyFacts()))
-                .contentStrategy(textContent.getContentJustification())
-                .visualStrategy(visualConcept.getVisualJustification())
+                .toneAlignment("The tone of '%s' was used to align with the brand voice.".formatted(context.identifiedTone()))
+                .factualGrounding("The content was based on the following key facts: " + context.keyFacts())
+                .visualFormatSelection(formatRecommendation.justification())
+                .visualCreativeJustification(visualCreativeJustification)
+                .copyJustification(textContent.getContentJustification())
                 .build();
 
-        // Construye la respuesta final del brief de contenido.
         return ContentBriefResponse.builder()
                 .postBody(textContent.getPostBody())
                 .caption(textContent.getCaption())
                 .hashtags(textContent.getHashtags())
-                .visualConcept(visualConcept.getConceptDescription())
+                .visualConcept(finalVisualConcept)
+                .videoScript(finalVideoScript)
                 .reasoning(reasoning)
                 .build();
     }

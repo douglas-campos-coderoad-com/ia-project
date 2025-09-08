@@ -24,10 +24,9 @@ public class PromptAnalysisServiceImpl implements IPromptAnalysisService {
     }
 
     @Override
-    public AnalyzedPromptContext analyze(String rawPrompt) {
+    public AnalyzedPromptContext analyze(String rawPrompt, List<String> trends, List<String> insights) {
         String postTypes = String.join(", ", Stream.of(PostType.values()).map(Enum::name).toArray(String[]::new));
 
-        // 1. Definimos el formato JSON que esperamos de la IA.
         String jsonFormat = """
             {
               "postType": "ONE_OF_THE_POST_TYPES",
@@ -38,29 +37,31 @@ public class PromptAnalysisServiceImpl implements IPromptAnalysisService {
         """;
 
         String systemMessageText = """
-            You are an expert marketing strategist. Your task is to analyze a user's prompt and extract key strategic information.
+            You are an expert marketing strategist. Your task is to analyze a user's prompt and supplementary data to extract key strategic information.
+            
+            Supplementary Data:
+            - Real-Time Trends: %s
+            - Relevant Performance Insights: %s
+            
+            Your analysis MUST incorporate this supplementary data. For example, if a trend aligns with the prompt, mention it in your justification.
             You must classify the prompt into one of the following post types: [%s].
-            You must also identify the brand's tone and extract all key factual data points mentioned in the prompt.
-            Provide a justification for your choices.
+            You must adhere to the specified tone and include all key facts provided.
+            Provide a justification for your creative choices.
             Respond ONLY with a valid JSON object that conforms to the following format:
             %s
-        """.formatted(postTypes, jsonFormat);
+        """.formatted(trends, insights, postTypes, jsonFormat);
 
         UserMessage userMessage = new UserMessage("Analyze the following marketing prompt:\n\n---\n" + rawPrompt + "\n---");
 
         Prompt prompt = new Prompt(List.of(new SystemMessage(systemMessageText), userMessage));
 
-        // 2. Obtenemos la respuesta de la IA como un String.
         String jsonResponse = chatClient.prompt(prompt)
                 .call()
                 .content();
-
-        // 3. Usamos nuestro parser personalizado para convertir el String a un objeto.
         AnalysisResponse response = AiJsonParser.parse(jsonResponse, AnalysisResponse.class);
 
         if (response == null) {
-            // Manejar el error, quizás reintentar o devolver un valor por defecto.
-            throw new RuntimeException("No se pudo parsear la respuesta de la IA para el análisis del prompt.");
+            throw new RuntimeException("It was not possible parsing the answer from the IA to analyse marketing prompt.");
         }
 
         return AnalyzedPromptContext.builder()
@@ -68,6 +69,8 @@ public class PromptAnalysisServiceImpl implements IPromptAnalysisService {
                 .identifiedTone(response.tone())
                 .keyFacts(response.keyFacts())
                 .analysisJustification(response.justification())
+                .performanceInsights(insights)
+                .realTimeTrends(trends)
                 .build();
     }
 }

@@ -7,15 +7,12 @@ import java.util.List;
 
 public record AnalyzedPromptContext(
         PostType identifiedPostType,
-
-        // Característica #4: Alineación con Voz y Tono de Marca
         String identifiedTone,
-
-        // Característica #5: Motor de Fundamentación Factual
         List<String> keyFacts,
+        String analysisJustification,
+        List<String> performanceInsights,
+        List<String> realTimeTrends
 
-        // Parte de la Característica #7: Razonamiento Transparente
-        String analysisJustification
 ) {
     @Builder
     public AnalyzedPromptContext {}

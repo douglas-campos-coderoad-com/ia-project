@@ -3,17 +3,21 @@ package com.rag.gemini_rag.service.impl;
 import com.rag.gemini_rag.dto.AnalyzedPromptContext;
 import com.rag.gemini_rag.dto.ContentBriefResponse;
 import com.rag.gemini_rag.dto.TextualContent;
-import com.rag.gemini_rag.dto.VisualConcept;
+import com.rag.gemini_rag.dto.VisualFormatRecommendation;
+import com.rag.gemini_rag.enums.VisualFormat;
 import com.rag.gemini_rag.service.IBriefAssemblerService;
 import com.rag.gemini_rag.service.IContentGenerationService;
+import com.rag.gemini_rag.service.IKnowledgeBaseService;
 import com.rag.gemini_rag.service.IMarketingOrchestratorService;
 import com.rag.gemini_rag.service.IPromptAnalysisService;
+import com.rag.gemini_rag.service.IRealTimeContextService;
+import com.rag.gemini_rag.service.IVideoScriptService;
 import com.rag.gemini_rag.service.IVisualConceptService;
+import com.rag.gemini_rag.service.IVisualFormatService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -25,37 +29,53 @@ public class MarketingOrchestratorServiceImpl implements IMarketingOrchestratorS
     private final IContentGenerationService contentGenerationService;
     private final IVisualConceptService visualConceptService;
     private final IBriefAssemblerService briefAssemblerService;
-    private final Executor executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+    private final IVisualFormatService visualFormatService;
+    private final IVideoScriptService videoScriptService;
+    private final IRealTimeContextService realTimeContextService;
+    private final IKnowledgeBaseService knowledgeBaseService;
+    private final Executor taskExecutor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
 
     @Override
     public ContentBriefResponse generateBrief(String rawPrompt) {
-        // PASO 1: Analizar el prompt. Este paso debe ser secuencial porque los demás dependen de él.
-        AnalyzedPromptContext context = promptAnalysisService.analyze(rawPrompt);
-        // PASO 2 y 3: Ejecutar la generación de contenido y visual en PARALELO.
-        // Le decimos a CompletableFuture que ejecute cada tarea usando nuestro pool de hilos "taskExecutor".
+        // STEP 1: Enriquecer el contexto con datos externos
+        List<String> trends = realTimeContextService.getCurrentTrends();
+        List<String> insights = knowledgeBaseService.findRelevantInsights(rawPrompt, 2);
+
+        // STEP 2: Analizar el prompt con el contexto ya enriquecido
+        AnalyzedPromptContext context = promptAnalysisService.analyze(rawPrompt, trends, insights);
+
+        // STEP 3: Recomendar formato visual (Característica #8)
+        VisualFormatRecommendation formatRecommendation = visualFormatService.recommend(context);
+
+        // STEP 4: Generar contenido de texto y el visual apropiado en PARALELO
         CompletableFuture<TextualContent> textContentFuture = CompletableFuture.supplyAsync(
-                () -> contentGenerationService.generate(context), executor
+                () -> contentGenerationService.generate(context), taskExecutor
         );
 
-        CompletableFuture<VisualConcept> visualConceptFuture = CompletableFuture.supplyAsync(
-                () -> visualConceptService.generate(context), executor
-        );
+        CompletableFuture<?> visualFuture;
 
-        // Esperamos a que AMBAS tareas asíncronas terminen antes de continuar.
-        CompletableFuture.allOf(textContentFuture, visualConceptFuture).join();
+        if (formatRecommendation.format() == VisualFormat.VIDEO) {
+            visualFuture = CompletableFuture.supplyAsync(
+                    () -> videoScriptService.generate(context), taskExecutor
+            );
+        } else {
+            visualFuture = CompletableFuture.supplyAsync(
+                    () -> visualConceptService.generate(context), taskExecutor
+            );
+        }
+
+        CompletableFuture.allOf(textContentFuture, visualFuture).join();
 
         try {
-            // Obtenemos los resultados de las tareas ya completadas.
             TextualContent textContent = textContentFuture.get();
-            VisualConcept visualConcept = visualConceptFuture.get();
+            Object visualResult = visualFuture.get();
 
-            // PASO 4: Ensamblar el brief final una vez que todo está listo.
-            return briefAssemblerService.assemble(context, textContent, visualConcept);
+            // STEP 5: Ensamblar el brief final
+            return briefAssemblerService.assemble(context, textContent, formatRecommendation, visualResult);
 
         } catch (Exception e) {
-            // Manejar excepciones de las tareas asíncronas (buena práctica)
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Error durante la generación paralela de contenido", e);
+            throw new RuntimeException("Error at generate the content on parallel", e);
         }
     }
 }

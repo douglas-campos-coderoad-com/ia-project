@@ -60,7 +60,7 @@ public class ContentGenerationServiceImpl implements IContentGenerationService {
 
         TextualContentResponse response = AiJsonParser.parse(jsonResponse, TextualContentResponse.class);
         if (response == null) {
-            throw new RuntimeException("No se pudo parsear la respuesta de la IA para la generación de contenido.");
+            throw new RuntimeException("It was not possible parsing the answer form IA to generate the content.");
         }
 
         return TextualContent.builder()

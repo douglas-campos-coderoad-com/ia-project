@@ -1,20 +1,17 @@
 package com.rag.gemini_rag.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 
 import java.util.List;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ContentBriefResponse(
         String postBody,
-
-        // Feature #2: High-Engagement Captions
         String caption,
         List<String> hashtags,
-
-        // Feature #6: Visual Concept Generation
-        String visualConcept,
-
-        // Feature #7: Transparent Reasoning Module
+        VisualConcept visualConcept,
+        VideoScript videoScript,
         Reasoning reasoning
 ) {
     @Builder

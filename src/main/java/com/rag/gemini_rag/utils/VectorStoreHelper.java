@@ -17,24 +17,14 @@ public class VectorStoreHelper {
         this.vectorStore = vectorStore;
     }
 
-    public List<Document> searchSimilarSpams(String text) {
+    public List<Document> searchSimilar(String text) {
         SearchRequest request = SearchRequest.builder()
                 .query(text)
                 .topK(5)
                 .build();
 
         return vectorStore.similaritySearch(request).stream()
-                .filter(doc -> "true".equalsIgnoreCase(String.valueOf(doc.getMetadata().get("isSpammer"))))
                 .toList();
     }
 
-    public void saveMessageEmbedding(UserMessageRequest msg, UserMessageAnalysisResult analysis) {
-        Document doc = new Document(msg.text());
-        doc.getMetadata().put("userId", msg.userId());
-        doc.getMetadata().put("articleId", msg.articleId());
-        doc.getMetadata().put("category", analysis.category());
-        doc.getMetadata().put("sentiment", analysis.sentiment());
-        doc.getMetadata().put("isSpammer", String.valueOf(analysis.isSpammer()));
-        vectorStore.add(List.of(doc));
-    }
 }
