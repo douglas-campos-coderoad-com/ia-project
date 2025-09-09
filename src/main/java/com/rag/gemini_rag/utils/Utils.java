@@ -7,13 +7,14 @@ public class Utils {
             return "";
         }
 
-        if (rawResponse.startsWith("```")) {
-            rawResponse = rawResponse
+        String trimmedResponse = rawResponse.trim();
+        if (trimmedResponse.startsWith("```")) {
+            return trimmedResponse
                     .replaceAll("(?s)```json", "")
                     .replaceAll("(?s)```", "")
                     .trim();
         }
 
-        return rawResponse.trim();
+        return trimmedResponse;
     }
 }
